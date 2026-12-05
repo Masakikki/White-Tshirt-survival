@@ -19,7 +19,8 @@ window.GAME_CONFIG = {
     FAST_FALL_MULTIPLIER: 1.75,// 空中で「↓」を押した時の急降下倍率
 
     // 通常立ち状態の寸法（足元 y = player.y 基準の相対座標）
-    HEAD_RADIUS: 17,          // 頭の当たり判定半径（見た目より少し小さめで理不尽さを軽減）
+    HEAD_VISUAL_RADIUS: 17,   // 頭の見た目の半径（描画用）
+    HEAD_RADIUS: 10,          // 頭の当たり判定半径（見た目17pxより小さめにし、かすり被弾を防止）
     TORSO_WIDTH: 38,          // 白Tシャツ（胴体）の横幅（当たり判定）
     TORSO_HEIGHT_STAND: 54,   // 立ち時の胴体の高さ
     TORSO_HEIGHT_CROUCH: 28,  // しゃがみ時の胴体の高さ
@@ -43,9 +44,9 @@ window.GAME_CONFIG = {
 
     // 【重要】頭上ギリギリしゃがみ（ヒヤリハット）判定ボックス（しゃがみ時の頭上空間）
     HEAD_GRAZE_BOX: {
-      WIDTH: 58,              // 頭上の判定横幅
-      HEIGHT: 44,             // 頭スレスレ上方の高さ幅
-      OFFSET_Y: 0,            // 頭頂からのオフセット
+      WIDTH: 60,              // 頭上の判定横幅
+      HEIGHT: 51,             // 頭スレスレ上方の高さ幅（頭判定10pxに合わせて調整）
+      OFFSET_Y: 0,            // 頭当たり判定上端からのオフセット
     },
   },
 
@@ -135,5 +136,13 @@ window.GAME_CONFIG = {
       heightFromGroundMin: 26,
       heightFromGroundMax: 115,
     },
+  },
+
+  // X（Twitter）シェア用URL設定
+  SHARE: {
+    // 任意の固定短縮URL（x.gd等で発行したもの）を使いたい場合はここに設定（空文字なら自動でURL短縮APIを使用）
+    CUSTOM_SHORT_URL: "https://x.gd/PksHT",
+    // ローカル環境（file:// や localhost）でテストした際に短縮対象とする公開URL
+    FALLBACK_PUBLIC_URL: "https://masakikki.github.io/White-Tshirt-survival/",
   },
 };

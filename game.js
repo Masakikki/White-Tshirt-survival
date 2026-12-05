@@ -191,9 +191,13 @@
     };
 
     const headCenterOffset = !player.isJumping && player.isCrouching ? 12 : 16;
+    const headVisY = torsoTop - headCenterOffset;
     const headCircle = {
       x: x,
-      y: torsoTop - headCenterOffset,
+      visY: headVisY,
+      visR: P.HEAD_VISUAL_RADIUS ?? 17,
+      // 当たり判定の中心は見た目より少し首寄り（+2px下）に置き、頭頂部のかすり死を防ぐ
+      y: headVisY + 2,
       r: P.HEAD_RADIUS,
     };
 
@@ -1587,12 +1591,14 @@
       }
     }
 
-    // --- 頭（ゆるキャラ風の丸顔＆表情） ---
+    // --- 頭（ゆるキャラ風の丸顔＆表情：描画は visY / visR を使用） ---
+    const hvy = hc.visY ?? hc.y;
+    const hvr = hc.visR ?? 17;
     ctx.fillStyle = "#ffffff";
     ctx.strokeStyle = "#1b1d29";
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(hc.x, hc.y, hc.r + 1.5, 0, Math.PI * 2);
+    ctx.arc(hc.x, hvy, hvr + 1.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
@@ -1604,7 +1610,7 @@
       ctx.fillStyle = "#93c5fd";
       ctx.globalAlpha = 0.5;
       ctx.beginPath();
-      ctx.arc(hc.x, hc.y - 4, hc.r, Math.PI, Math.PI * 2);
+      ctx.arc(hc.x, hvy - 4, hvr, Math.PI, Math.PI * 2);
       ctx.fill();
       ctx.globalAlpha = 1;
 
@@ -1613,67 +1619,67 @@
         ctx.fillStyle = "#ffffff";
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(hc.x + ox, hc.y - 3, 4.2, 0, Math.PI * 2);
+        ctx.arc(hc.x + ox, hvy - 3, 4.2, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = "#1b1d29";
         ctx.beginPath();
-        ctx.arc(hc.x + ox, hc.y - 2, 1.5, 0, Math.PI * 2);
+        ctx.arc(hc.x + ox, hvy - 2, 1.5, 0, Math.PI * 2);
         ctx.fill();
       });
       // 絶望の開いた口
       ctx.fillStyle = "#ef4444";
       ctx.beginPath();
-      ctx.ellipse(hc.x, hc.y + 7, 4.5, 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(hc.x, hvy + 7, 4.5, 6, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     } else if (player.isJumping) {
       // 大開脚の気合顔（キリッ！）
       ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.moveTo(hc.x - 9, hc.y - 6);
-      ctx.lineTo(hc.x - 3, hc.y - 3);
-      ctx.moveTo(hc.x + 9, hc.y - 6);
-      ctx.lineTo(hc.x + 3, hc.y - 3);
+      ctx.moveTo(hc.x - 9, hvy - 6);
+      ctx.lineTo(hc.x - 3, hvy - 3);
+      ctx.moveTo(hc.x + 9, hvy - 6);
+      ctx.lineTo(hc.x + 3, hvy - 3);
       ctx.stroke();
 
       ctx.beginPath();
-      ctx.arc(hc.x - 6, hc.y - 1, 2.3, 0, Math.PI * 2);
-      ctx.arc(hc.x + 6, hc.y - 1, 2.3, 0, Math.PI * 2);
+      ctx.arc(hc.x - 6, hvy - 1, 2.3, 0, Math.PI * 2);
+      ctx.arc(hc.x + 6, hvy - 1, 2.3, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.beginPath();
-      ctx.arc(hc.x, hc.y + 6, 3.5, 0, Math.PI * 2);
+      ctx.arc(hc.x, hvy + 6, 3.5, 0, Math.PI * 2);
       ctx.stroke();
     } else if (player.isCrouching) {
       // しゃがみ必死顔（＞ ＜;）
       ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.moveTo(hc.x - 9, hc.y - 5);
-      ctx.lineTo(hc.x - 4, hc.y - 2);
-      ctx.lineTo(hc.x - 9, hc.y + 1);
+      ctx.moveTo(hc.x - 9, hvy - 5);
+      ctx.lineTo(hc.x - 4, hvy - 2);
+      ctx.lineTo(hc.x - 9, hvy + 1);
 
-      ctx.moveTo(hc.x + 9, hc.y - 5);
-      ctx.lineTo(hc.x + 4, hc.y - 2);
-      ctx.lineTo(hc.x + 9, hc.y + 1);
+      ctx.moveTo(hc.x + 9, hvy - 5);
+      ctx.lineTo(hc.x + 4, hvy - 2);
+      ctx.lineTo(hc.x + 9, hvy + 1);
       ctx.stroke();
 
       // 冷や汗
       ctx.fillStyle = "#38bdf8";
       ctx.beginPath();
-      ctx.ellipse(hc.x + 13, hc.y - 6, 2.5, 4.5, 0.2, 0, Math.PI * 2);
+      ctx.ellipse(hc.x + 13, hvy - 6, 2.5, 4.5, 0.2, 0, Math.PI * 2);
       ctx.fill();
     } else {
       // 通常ドヤ顔
       const look = player.facing * 1.5;
       ctx.beginPath();
-      ctx.arc(hc.x - 6 + look, hc.y - 2, 2.4, 0, Math.PI * 2);
-      ctx.arc(hc.x + 6 + look, hc.y - 2, 2.4, 0, Math.PI * 2);
+      ctx.arc(hc.x - 6 + look, hvy - 2, 2.4, 0, Math.PI * 2);
+      ctx.arc(hc.x + 6 + look, hvy - 2, 2.4, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(hc.x + look, hc.y + 3, 4.5, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.arc(hc.x + look, hvy + 3, 4.5, 0.15 * Math.PI, 0.85 * Math.PI);
       ctx.stroke();
     }
 
@@ -2134,43 +2140,174 @@
       btnMute.blur();
     });
 
-    btnShare.addEventListener("click", () => {
-      const title = btnShare.dataset.title || "クリーニング屋の常連";
-      const sc = Number(btnShare.dataset.score || 0).toLocaleString();
-      const tm = btnShare.dataset.time || "0.0";
-      const fee = Number(btnShare.dataset.cleaning || 0).toLocaleString();
-      const cause = fatalStain ? fatalStain.spec.name : "謎の汁";
+  // --- Xシェア用URLの事前短縮処理（クリック時のポップアップブロック防止のため事前に非同期取得＆キャッシュ） ---
+  function getTargetPublicUrl() {
+    const shareCfg = CFG.SHARE || {};
+    if (shareCfg.CUSTOM_SHORT_URL) return shareCfg.CUSTOM_SHORT_URL;
 
-      const lines = [
-        `【悲報】おろしたての白T、${tm}秒で「${cause}」により死亡👕💥`,
-        `🏆 スコア：${sc}点`,
-        `🦵 股下スルー：${crotchGrazeCount}回 / 🙇 ヒヤリ：${headGrazeCount}回`,
-        `🎖 称号：『${title}』`,
-        `💸 推定しみ抜き代：¥${fee}`,
-        `#おろしたての白Tシャツ死守ゲーム #白T死守`,
-      ];
+    const loc = window.location || {};
+    const proto = loc.protocol || "";
+    const host = loc.hostname || "";
+    const isLocal =
+      !proto.startsWith("http") ||
+      host === "localhost" ||
+      host === "127.0.0.1" ||
+      host === "[::1]" ||
+      host.startsWith("192.168.");
 
-      const shareUrl =
-        window.location.protocol.startsWith("http") ? window.location.href : "";
-      let tweetUrl =
-        "https://twitter.com/intent/tweet?text=" + encodeURIComponent(lines.join("\n"));
-      if (shareUrl) {
-        tweetUrl += "&url=" + encodeURIComponent(shareUrl);
-      }
-      window.open(tweetUrl, "_blank", "noopener,noreferrer");
-    });
-
-    // ------------------------------------------------------------
-    // ゲームループ起動
-    // ------------------------------------------------------------
-    function loop(now) {
-      const dt = (now - lastTimestamp) / 1000;
-      lastTimestamp = now;
-
-      update(dt);
-      render();
-      requestAnimationFrame(loop);
+    if (isLocal) {
+      return shareCfg.FALLBACK_PUBLIC_URL || "";
     }
 
+    const rawHref = loc.href || "";
+    return rawHref.split("#")[0].split("?")[0].replace(/\/index\.html$/i, "/");
+  }
+
+  let resolvedShareUrl = getTargetPublicUrl();
+
+  function shortenUrlViaIsGdJsonp(longUrl) {
+    return new Promise((resolve, reject) => {
+      if (!document.body || typeof document.createElement !== "function") {
+        reject(new Error("No DOM"));
+        return;
+      }
+      const cbName = "__whiteShirtShortCb_" + Math.floor(Math.random() * 1e9);
+      const script = document.createElement("script");
+      const cleanup = () => {
+        try {
+          delete window[cbName];
+        } catch (_) {
+          window[cbName] = undefined;
+        }
+        if (script.parentNode) script.parentNode.removeChild(script);
+      };
+      const timer = setTimeout(() => {
+        cleanup();
+        reject(new Error("Timeout"));
+      }, 4500);
+
+      window[cbName] = (data) => {
+        clearTimeout(timer);
+        cleanup();
+        if (data && typeof data.shorturl === "string") {
+          resolve(data.shorturl);
+        } else {
+          reject(new Error("Invalid response"));
+        }
+      };
+      script.onerror = () => {
+        clearTimeout(timer);
+        cleanup();
+        reject(new Error("Script error"));
+      };
+      script.src =
+        "https://is.gd/create.php?format=json&callback=" +
+        cbName +
+        "&url=" +
+        encodeURIComponent(longUrl);
+      document.body.appendChild(script);
+    });
+  }
+
+  async function prepareShortShareUrl() {
+    const shareCfg = CFG.SHARE || {};
+    if (shareCfg.CUSTOM_SHORT_URL) {
+      resolvedShareUrl = shareCfg.CUSTOM_SHORT_URL;
+      return;
+    }
+
+    const longUrl = getTargetPublicUrl();
+    if (!longUrl) return;
+
+    const cacheKey = "white_shirt_short_url_v1:" + longUrl;
+    const cached = localStorage.getItem(cacheKey);
+    if (cached && cached.startsWith("http")) {
+      resolvedShareUrl = cached;
+      return;
+    }
+
+    // 1. CORS対応・APIキー不要の spoo.me で短縮を試行
+    if (typeof fetch === "function") {
+      try {
+        const res = await fetch("https://spoo.me/", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded",
+            Accept: "application/json",
+          },
+          body: "url=" + encodeURIComponent(longUrl),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && typeof data.short_url === "string") {
+            resolvedShareUrl = data.short_url;
+            localStorage.setItem(cacheKey, resolvedShareUrl);
+            return;
+          }
+        }
+      } catch (_) {}
+
+      // 2. フォールバック1: CORS対応の da.gd で短縮を試行
+      try {
+        const res2 = await fetch("https://da.gd/s?url=" + encodeURIComponent(longUrl));
+        if (res2.ok) {
+          const txt = (await res2.text()).trim();
+          if (txt.startsWith("https://da.gd/")) {
+            resolvedShareUrl = txt;
+            localStorage.setItem(cacheKey, resolvedShareUrl);
+            return;
+          }
+        }
+      } catch (_) {}
+    }
+
+    // 3. フォールバック2: JSONP対応の is.gd で短縮を試行
+    try {
+      const shortUrl = await shortenUrlViaIsGdJsonp(longUrl);
+      if (shortUrl) {
+        resolvedShareUrl = shortUrl;
+        localStorage.setItem(cacheKey, resolvedShareUrl);
+      }
+    } catch (_) {}
+  }
+
+  prepareShortShareUrl();
+
+  btnShare.addEventListener("click", () => {
+    const title = btnShare.dataset.title || "クリーニング屋の常連";
+    const sc = Number(btnShare.dataset.score || 0).toLocaleString();
+    const tm = btnShare.dataset.time || "0.0";
+    const fee = Number(btnShare.dataset.cleaning || 0).toLocaleString();
+    const cause = fatalStain ? fatalStain.spec.name : "謎の汁";
+
+    const lines = [
+      `【悲報】おろしたての白T、${tm}秒で「${cause}」により死亡👕💥`,
+      `🏆 スコア：${sc}点`,
+      `🦵 股下スルー：${crotchGrazeCount}回 / 🙇 ヒヤリ：${headGrazeCount}回`,
+      `🎖 称号：『${title}』`,
+      `💸 推定しみ抜き代：¥${fee}`,
+      `#おろしたての白Tシャツ死守ゲーム #白T死守`,
+    ];
+
+    let tweetUrl =
+      "https://twitter.com/intent/tweet?text=" + encodeURIComponent(lines.join("\n"));
+    if (resolvedShareUrl) {
+      tweetUrl += "&url=" + encodeURIComponent(resolvedShareUrl);
+    }
+    window.open(tweetUrl, "_blank", "noopener,noreferrer");
+  });
+
+  // ------------------------------------------------------------
+  // ゲームループ起動
+  // ------------------------------------------------------------
+  function loop(now) {
+    const dt = (now - lastTimestamp) / 1000;
+    lastTimestamp = now;
+
+    update(dt);
+    render();
     requestAnimationFrame(loop);
-  }) ();
+  }
+
+  requestAnimationFrame(loop);
+})();
