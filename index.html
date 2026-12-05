@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>おろしたての白Tシャツ死守ゲーム</title>
+  <meta name="description" content="飛んでくるカレーやミートソースから、今日おろしたばかりの白Tシャツを死守せよ！大開脚ジャンプで股下スルーを決めろ！" />
+  <meta property="og:title" content="おろしたての白Tシャツ死守ゲーム" />
+  <meta property="og:description" content="飛んでくるカレー・ラー油・ミートソースを大開脚＆しゃがみでギリギリ回避！あなたの白Tは何秒持つか？" />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Top HUD -->
+    <header id="hud">
+      <div class="hud-left">
+        <div class="stat-box">
+          <span class="stat-label">SCORE</span>
+          <span id="hud-score" class="stat-value">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">TIME</span>
+          <span id="hud-time" class="stat-value">0.0s</span>
+        </div>
+        <div class="stat-box hi-box">
+          <span class="stat-label">BEST</span>
+          <span id="hud-best" class="stat-value">0</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div id="combo-container" class="combo-box">
+          <div class="combo-header">
+            <span class="combo-label">GRAZE倍率</span>
+            <span id="hud-multiplier" class="combo-value">x1.0</span>
+          </div>
+          <div class="combo-bar-bg">
+            <div id="combo-bar-fill" class="combo-bar-fill"></div>
+          </div>
+        </div>
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="音量切り替え" title="ミュート切替">
+          🔊
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Game Stage -->
+    <main id="stage-wrap">
+      <canvas id="game-canvas" width="900" height="520"></canvas>
+
+      <!-- Start Screen Overlay -->
+      <section id="start-overlay" class="overlay active">
+        <div class="panel start-panel">
+          <div class="badge-new">タグ付き新品・綿100% ✨</div>
+          <h1 class="game-title">おろしたての<br /><span>白Tシャツ</span>死守ゲーム</h1>
+          <p class="subtitle">飛んでくる汁をギリギリでかわしてハイスコアを狙え！</p>
+
+          <div class="howto-grid">
+            <div class="howto-item">
+              <div class="howto-icon">🦵✨</div>
+              <div class="howto-text">
+                <strong>大開脚ジャンプ</strong>
+                <span>股の下を通すと<b class="hl-gold">「神回避!!」</b></span>
+              </div>
+            </div>
+            <div class="howto-item">
+              <div class="howto-icon">🙇💨</div>
+              <div class="howto-text">
+                <strong>ギリギリしゃがみ</strong>
+                <span>頭上スレスレで<b class="hl-cyan">「ヒヤリハット!!」</b></span>
+              </div>
+            </div>
+          </div>
+
+          <button id="btn-start" class="primary-btn pulse" type="button">
+            着替えて出かける！（START）
+          </button>
+          <p class="key-hint">
+            PC: [A][D]・[←][→]移動 / [S][↓]しゃがみ / [W][↑][Space]開脚ジャンプ<br />
+            スマホ: 画面を左右にドラッグ（または下部ボタン）で移動
+          </p>
+        </div>
+      </section>
+
+      <!-- Game Over Result Overlay -->
+      <section id="result-overlay" class="overlay">
+        <div class="panel result-panel">
+          <div class="result-header">
+            <span class="tragedy-tag">悲報：おろしたての白T、死亡</span>
+            <div id="result-title" class="rank-title">称号：クリーニング屋の常連</div>
+          </div>
+
+          <div class="result-body">
+            <div class="shirt-preview-box">
+              <canvas id="shirt-canvas" width="180" height="180"></canvas>
+              <div id="stain-cause" class="stain-cause">死因：カレーのルー</div>
+            </div>
+
+            <div class="stats-grid">
+              <div class="res-stat big">
+                <span class="res-label">FINAL SCORE</span>
+                <span id="res-score" class="res-val">0</span>
+              </div>
+              <div class="res-stat">
+                <span class="res-label">白さを守った時間</span>
+                <span id="res-time" class="res-val">0.0秒</span>
+              </div>
+              <div class="res-stat">
+                <span class="res-label">股下スルー / ヒヤリ</span>
+                <span id="res-grazes" class="res-val">0回 / 0回</span>
+              </div>
+              <div class="res-stat fee">
+                <span class="res-label">推定しみ抜き・クリーニング代</span>
+                <span id="res-cleaning" class="res-val">¥1,200</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="result-actions">
+            <button id="btn-retry" class="primary-btn retry-btn" type="button">
+              🔄 新しい白Tをおろす（即リトライ）
+            </button>
+            <button id="btn-share" class="share-btn" type="button">
+              𝕏 悲劇をポストする
+            </button>
+          </div>
+          <p class="key-hint">[Space] または [Enter] でも即リトライ！</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Mobile / Touch Controller -->
+    <footer id="touch-controls" aria-label="スマホ操作パッド">
+      <div class="touch-dpad">
+        <button id="btn-left" class="touch-btn move-btn" type="button">
+          <span class="btn-arrow">◀</span>
+          <span class="btn-sub">左へ [A]</span>
+        </button>
+        <button id="btn-right" class="touch-btn move-btn" type="button">
+          <span class="btn-arrow">▶</span>
+          <span class="btn-sub">右へ [D]</span>
+        </button>
+      </div>
+      <div class="touch-actions">
+        <button id="btn-crouch" class="touch-btn crouch-btn" type="button">
+          <span class="btn-arrow">▼</span>
+          <span class="btn-sub">しゃがみ [S]</span>
+        </button>
+        <button id="btn-jump" class="touch-btn jump-btn" type="button">
+          <span class="btn-arrow">🦵JUMP</span>
+          <span class="btn-sub">大開脚 [W/Space]</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="audio.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
