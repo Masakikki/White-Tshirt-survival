@@ -45,6 +45,7 @@
 
   // 入力状態（キーボードとタッチパッドを分離管理して干渉を防止）
   const kbState = { left: false, right: false, crouch: false };
+  const crouchKeys = new Set();
   const padState = { left: false, right: false, crouch: false };
   const input = {
     left: false,
@@ -80,6 +81,7 @@
     kbState.left = false;
     kbState.right = false;
     kbState.crouch = false;
+    crouchKeys.clear();
     padState.left = false;
     padState.right = false;
     padState.crouch = false;
@@ -1834,316 +1836,341 @@
     if (code === "ArrowRight" || code === "KeyD" || key === "d" || key === "arrowright" || key === "し") {
       return "right";
     }
-    // しゃがみ: Sキー または ↓キー
-    if (code === "ArrowDown" || code === "KeyS" || key === "s" || key === "arrowdown" || key === "と") {
-      return "crouch";
-    }
-    // 開脚ジャンプ: Wキー / ↑キー / Spaceキー
-    if (
-      code === "ArrowUp" ||
-      code === "KeyW" ||
-      code === "Space" ||
-      key === "w" ||
-      key === "arrowup" ||
-      key === " " ||
-      key === "て"
-    ) {
-      return "jump";
-    }
-    return null;
-  }
-
-  function handleKeyDown(e) {
-    // ブラウザショートカット（Cmd+R等）は邪魔しない
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
-
-    const code = e.code || "";
-    const key = (e.key || "").toLowerCase();
-
-    if (code === "KeyH" || key === "h") {
-      showHitboxes = !showHitboxes;
-      return;
-    }
-
-    // タイトル画面またはリザルト画面での即スタート・即リトライ
-    if (state === "title") {
-      if (code === "Space" || code === "Enter" || key === " " || key === "enter") {
-        e.preventDefault();
-        startGame();
-        return;
-      }
-    } else if (state === "gameover") {
+      // しゃがみ: Sキー / ↓キー / 隠し操作としてControlキー
       if (
-        (code === "Space" || code === "Enter" || key === " " || key === "enter") &&
-        performance.now() >= resultUnlockTime
+        code === "ArrowDown" ||
+        code === "KeyS" ||
+        code === "ControlLeft" ||
+        code === "ControlRight" ||
+        key === "s" ||
+        key === "arrowdown" ||
+        key === "control" ||
+        key === "と"
       ) {
-        e.preventDefault();
-        startGame();
+        return "crouch";
+      }
+      // 開脚ジャンプ: Wキー / ↑キー / Spaceキー
+      if (
+        code === "ArrowUp" ||
+        code === "KeyW" ||
+        code === "Space" ||
+        key === "w" ||
+        key === "arrowup" ||
+        key === " " ||
+        key === "て"
+      ) {
+        return "jump";
+      }
+      return null;
+    }
+
+    function handleKeyDown(e) {
+      // ブラウザショートカット（Cmd+R等）は邪魔しない（※Ctrlは隠ししゃがみ操作のため許可）
+      if (e.metaKey || e.altKey) return;
+
+      const code = e.code || "";
+      const key = (e.key || "").toLowerCase();
+
+      // Ctrl+R（Windows等のリロード）やCtrl+C等は邪魔しない
+      if (e.ctrlKey && code !== "ControlLeft" && code !== "ControlRight" && key !== "control") {
+        const act = getActionFromKeyEvent(e);
+        if (!act) return;
+      }
+
+      if (code === "KeyH" || key === "h") {
+        showHitboxes = !showHitboxes;
         return;
+      }
+
+      // タイトル画面またはリザルト画面での即スタート・即リトライ
+      if (state === "title") {
+        if (code === "Space" || code === "Enter" || key === " " || key === "enter") {
+          e.preventDefault();
+          startGame();
+          return;
+        }
+      } else if (state === "gameover") {
+        if (
+          (code === "Space" || code === "Enter" || key === " " || key === "enter") &&
+          performance.now() >= resultUnlockTime
+        ) {
+          e.preventDefault();
+          startGame();
+          return;
+        }
+      }
+
+      const action = getActionFromKeyEvent(e);
+      if (!action) return;
+
+      // ページスクロールやブラウザ内検索、ボタンへの誤発火を防止
+      e.preventDefault();
+
+      if (action === "left") {
+        kbState.left = true;
+        input.lastHoriz = -1;
+        refreshCombinedInput();
+      } else if (action === "right") {
+        kbState.right = true;
+        input.lastHoriz = 1;
+        refreshCombinedInput();
+      } else if (action === "crouch") {
+        crouchKeys.add(code || key);
+        kbState.crouch = true;
+        refreshCombinedInput();
+      } else if (action === "jump") {
+        btnJump.classList.add("pressed");
+        if (!e.repeat) {
+          input.jumpPressed = true;
+        }
       }
     }
 
-    const action = getActionFromKeyEvent(e);
-    if (!action) return;
+    function handleKeyUp(e) {
+      const action = getActionFromKeyEvent(e);
+      if (!action) return;
 
-    // ページスクロールやブラウザ内検索、ボタンへの誤発火を防止
-    e.preventDefault();
+      const code = e.code || "";
+      const key = (e.key || "").toLowerCase();
 
-    if (action === "left") {
-      kbState.left = true;
-      input.lastHoriz = -1;
-      refreshCombinedInput();
-    } else if (action === "right") {
-      kbState.right = true;
-      input.lastHoriz = 1;
-      refreshCombinedInput();
-    } else if (action === "crouch") {
-      kbState.crouch = true;
-      refreshCombinedInput();
-    } else if (action === "jump") {
+      if (action === "left") {
+        kbState.left = false;
+        if (kbState.right || padState.right) input.lastHoriz = 1;
+        refreshCombinedInput();
+      } else if (action === "right") {
+        kbState.right = false;
+        if (kbState.left || padState.left) input.lastHoriz = -1;
+        refreshCombinedInput();
+      } else if (action === "crouch") {
+        crouchKeys.delete(code || key);
+        if (!e.ctrlKey) {
+          crouchKeys.delete("ControlLeft");
+          crouchKeys.delete("ControlRight");
+          crouchKeys.delete("control");
+        }
+        kbState.crouch = crouchKeys.size > 0;
+        refreshCombinedInput();
+      } else if (action === "jump") {
+        btnJump.classList.remove("pressed");
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown, { passive: false });
+    window.addEventListener("keyup", handleKeyUp);
+    window.addEventListener("blur", clearInputs);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) clearInputs();
+    });
+
+    // --- スマホ画面（キャンバス）での左右ドラッグ移動 ---
+    function getCanvasStageScaleX() {
+      if (typeof canvas.getBoundingClientRect !== "function") return 1;
+      const rect = canvas.getBoundingClientRect();
+      if (!rect || rect.width <= 0 || rect.height <= 0) return 1;
+      // object-fit: contain による余白を考慮した実表示ステージ横幅
+      const renderedStageW = Math.min(
+        rect.width,
+        rect.height * (CFG.STAGE.WIDTH / CFG.STAGE.HEIGHT)
+      );
+      return CFG.STAGE.WIDTH / Math.max(1, renderedStageW);
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (document.activeElement && typeof document.activeElement.blur === "function") {
+        document.activeElement.blur();
+      }
+      window.focus();
+      sfx.init();
+
+      // プレイ中、まだドラッグ指がなければこの指で左右ドラッグ開始（もう片方の指でジャンプ等が可能）
+      if (state === "playing" && dragState.pointerId === null) {
+        e.preventDefault();
+        dragState.pointerId = e.pointerId;
+        dragState.lastClientX = e.clientX;
+        dragState.pendingDx = 0;
+        if (typeof canvas.setPointerCapture === "function") {
+          try {
+            canvas.setPointerCapture(e.pointerId);
+          } catch (_) { }
+        }
+      }
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (dragState.pointerId === null || e.pointerId !== dragState.pointerId) return;
+      if (state !== "playing") return;
+      e.preventDefault();
+
+      const dxClient = e.clientX - dragState.lastClientX;
+      dragState.lastClientX = e.clientX;
+
+      const sensitivity = CFG.PLAYER.DRAG_SENSITIVITY || 1.15;
+      dragState.pendingDx += dxClient * getCanvasStageScaleX() * sensitivity;
+    });
+
+    function endCanvasDrag(e) {
+      if (dragState.pointerId === null || e.pointerId !== dragState.pointerId) return;
+      dragState.pointerId = null;
+      dragState.pendingDx = 0;
+      syncControlButtons();
+    }
+
+    canvas.addEventListener("pointerup", endCanvasDrag);
+    canvas.addEventListener("pointercancel", endCanvasDrag);
+
+    // --- 下部ボタンのバインド（左右ボタン上での指スライド切り替えにも対応！） ---
+    const dpadWrap = btnLeft.parentElement;
+    if (dpadWrap) {
+      let dpadPointerId = null;
+
+      const updateDpadDirection = (clientX) => {
+        if (typeof dpadWrap.getBoundingClientRect !== "function") return;
+        const rect = dpadWrap.getBoundingClientRect();
+        const midX = rect.left + rect.width / 2;
+        if (clientX < midX) {
+          padState.left = true;
+          padState.right = false;
+          input.lastHoriz = -1;
+        } else {
+          padState.left = false;
+          padState.right = true;
+          input.lastHoriz = 1;
+        }
+        refreshCombinedInput();
+      };
+
+      dpadWrap.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        sfx.init();
+        dpadPointerId = e.pointerId;
+        if (typeof dpadWrap.setPointerCapture === "function") {
+          try {
+            dpadWrap.setPointerCapture(e.pointerId);
+          } catch (_) { }
+        }
+        updateDpadDirection(e.clientX);
+      });
+
+      dpadWrap.addEventListener("pointermove", (e) => {
+        if (dpadPointerId === null || e.pointerId !== dpadPointerId) return;
+        e.preventDefault();
+        updateDpadDirection(e.clientX);
+      });
+
+      const endDpad = (e) => {
+        if (dpadPointerId === null || e.pointerId !== dpadPointerId) return;
+        dpadPointerId = null;
+        padState.left = false;
+        padState.right = false;
+        refreshCombinedInput();
+      };
+
+      dpadWrap.addEventListener("pointerup", endDpad);
+      dpadWrap.addEventListener("pointercancel", endDpad);
+    } else {
+      // フォールバック
+      bindHoldButton(btnLeft, "left");
+      bindHoldButton(btnRight, "right");
+    }
+
+    function bindHoldButton(btn, keyName) {
+      let activePointerId = null;
+
+      const activate = (e) => {
+        e.preventDefault();
+        activePointerId = e.pointerId;
+        sfx.init();
+        padState[keyName] = true;
+        if (keyName === "left") input.lastHoriz = -1;
+        if (keyName === "right") input.lastHoriz = 1;
+        refreshCombinedInput();
+      };
+      const deactivate = (e) => {
+        if (activePointerId === null || e.pointerId !== activePointerId) return;
+        e.preventDefault();
+        activePointerId = null;
+        padState[keyName] = false;
+        refreshCombinedInput();
+      };
+
+      btn.addEventListener("pointerdown", activate);
+      btn.addEventListener("pointerup", deactivate);
+      btn.addEventListener("pointercancel", deactivate);
+      btn.addEventListener("pointerleave", deactivate);
+    }
+
+    bindHoldButton(btnCrouch, "crouch");
+
+    btnJump.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      sfx.init();
       btnJump.classList.add("pressed");
-      if (!e.repeat) {
+      if (state === "playing") {
         input.jumpPressed = true;
       }
+    });
+    ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => {
+      btnJump.addEventListener(ev, () => btnJump.classList.remove("pressed"));
+    });
+
+    // スタート・即リトライ（clickの指離し待ちを無くし、押した瞬間のpointerdownで即開始！）
+    function bindInstantStart(btn) {
+      btn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        startGame();
+      });
+      btn.addEventListener("click", (e) => {
+        e.preventDefault();
+        startGame();
+      });
     }
-  }
+    bindInstantStart(btnStart);
+    bindInstantStart(btnRetry);
 
-  function handleKeyUp(e) {
-    const action = getActionFromKeyEvent(e);
-    if (!action) return;
+    btnMute.addEventListener("click", () => {
+      const muted = sfx.toggleMute();
+      btnMute.textContent = muted ? "🔇" : "🔊";
+      btnMute.blur();
+    });
 
-    if (action === "left") {
-      kbState.left = false;
-      if (kbState.right || padState.right) input.lastHoriz = 1;
-      refreshCombinedInput();
-    } else if (action === "right") {
-      kbState.right = false;
-      if (kbState.left || padState.left) input.lastHoriz = -1;
-      refreshCombinedInput();
-    } else if (action === "crouch") {
-      kbState.crouch = false;
-      refreshCombinedInput();
-    } else if (action === "jump") {
-      btnJump.classList.remove("pressed");
-    }
-  }
+    btnShare.addEventListener("click", () => {
+      const title = btnShare.dataset.title || "クリーニング屋の常連";
+      const sc = Number(btnShare.dataset.score || 0).toLocaleString();
+      const tm = btnShare.dataset.time || "0.0";
+      const fee = Number(btnShare.dataset.cleaning || 0).toLocaleString();
+      const cause = fatalStain ? fatalStain.spec.name : "謎の汁";
 
-  window.addEventListener("keydown", handleKeyDown, { passive: false });
-  window.addEventListener("keyup", handleKeyUp);
-  window.addEventListener("blur", clearInputs);
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) clearInputs();
-  });
+      const lines = [
+        `【悲報】おろしたての白T、${tm}秒で「${cause}」により死亡👕💥`,
+        `🏆 スコア：${sc}点`,
+        `🦵 股下スルー：${crotchGrazeCount}回 / 🙇 ヒヤリ：${headGrazeCount}回`,
+        `🎖 称号：『${title}』`,
+        `💸 推定しみ抜き代：¥${fee}`,
+        `#おろしたての白Tシャツ死守ゲーム #白T死守`,
+      ];
 
-  // --- スマホ画面（キャンバス）での左右ドラッグ移動 ---
-  function getCanvasStageScaleX() {
-    if (typeof canvas.getBoundingClientRect !== "function") return 1;
-    const rect = canvas.getBoundingClientRect();
-    if (!rect || rect.width <= 0 || rect.height <= 0) return 1;
-    // object-fit: contain による余白を考慮した実表示ステージ横幅
-    const renderedStageW = Math.min(
-      rect.width,
-      rect.height * (CFG.STAGE.WIDTH / CFG.STAGE.HEIGHT)
-    );
-    return CFG.STAGE.WIDTH / Math.max(1, renderedStageW);
-  }
-
-  canvas.addEventListener("pointerdown", (e) => {
-    if (document.activeElement && typeof document.activeElement.blur === "function") {
-      document.activeElement.blur();
-    }
-    window.focus();
-    sfx.init();
-
-    // プレイ中、まだドラッグ指がなければこの指で左右ドラッグ開始（もう片方の指でジャンプ等が可能）
-    if (state === "playing" && dragState.pointerId === null) {
-      e.preventDefault();
-      dragState.pointerId = e.pointerId;
-      dragState.lastClientX = e.clientX;
-      dragState.pendingDx = 0;
-      if (typeof canvas.setPointerCapture === "function") {
-        try {
-          canvas.setPointerCapture(e.pointerId);
-        } catch (_) {}
+      const shareUrl =
+        window.location.protocol.startsWith("http") ? window.location.href : "";
+      let tweetUrl =
+        "https://twitter.com/intent/tweet?text=" + encodeURIComponent(lines.join("\n"));
+      if (shareUrl) {
+        tweetUrl += "&url=" + encodeURIComponent(shareUrl);
       }
+      window.open(tweetUrl, "_blank", "noopener,noreferrer");
+    });
+
+    // ------------------------------------------------------------
+    // ゲームループ起動
+    // ------------------------------------------------------------
+    function loop(now) {
+      const dt = (now - lastTimestamp) / 1000;
+      lastTimestamp = now;
+
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
     }
-  });
 
-  canvas.addEventListener("pointermove", (e) => {
-    if (dragState.pointerId === null || e.pointerId !== dragState.pointerId) return;
-    if (state !== "playing") return;
-    e.preventDefault();
-
-    const dxClient = e.clientX - dragState.lastClientX;
-    dragState.lastClientX = e.clientX;
-
-    const sensitivity = CFG.PLAYER.DRAG_SENSITIVITY || 1.15;
-    dragState.pendingDx += dxClient * getCanvasStageScaleX() * sensitivity;
-  });
-
-  function endCanvasDrag(e) {
-    if (dragState.pointerId === null || e.pointerId !== dragState.pointerId) return;
-    dragState.pointerId = null;
-    dragState.pendingDx = 0;
-    syncControlButtons();
-  }
-
-  canvas.addEventListener("pointerup", endCanvasDrag);
-  canvas.addEventListener("pointercancel", endCanvasDrag);
-
-  // --- 下部ボタンのバインド（左右ボタン上での指スライド切り替えにも対応！） ---
-  const dpadWrap = btnLeft.parentElement;
-  if (dpadWrap) {
-    let dpadPointerId = null;
-
-    const updateDpadDirection = (clientX) => {
-      if (typeof dpadWrap.getBoundingClientRect !== "function") return;
-      const rect = dpadWrap.getBoundingClientRect();
-      const midX = rect.left + rect.width / 2;
-      if (clientX < midX) {
-        padState.left = true;
-        padState.right = false;
-        input.lastHoriz = -1;
-      } else {
-        padState.left = false;
-        padState.right = true;
-        input.lastHoriz = 1;
-      }
-      refreshCombinedInput();
-    };
-
-    dpadWrap.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      sfx.init();
-      dpadPointerId = e.pointerId;
-      if (typeof dpadWrap.setPointerCapture === "function") {
-        try {
-          dpadWrap.setPointerCapture(e.pointerId);
-        } catch (_) {}
-      }
-      updateDpadDirection(e.clientX);
-    });
-
-    dpadWrap.addEventListener("pointermove", (e) => {
-      if (dpadPointerId === null || e.pointerId !== dpadPointerId) return;
-      e.preventDefault();
-      updateDpadDirection(e.clientX);
-    });
-
-    const endDpad = (e) => {
-      if (dpadPointerId === null || e.pointerId !== dpadPointerId) return;
-      dpadPointerId = null;
-      padState.left = false;
-      padState.right = false;
-      refreshCombinedInput();
-    };
-
-    dpadWrap.addEventListener("pointerup", endDpad);
-    dpadWrap.addEventListener("pointercancel", endDpad);
-  } else {
-    // フォールバック
-    bindHoldButton(btnLeft, "left");
-    bindHoldButton(btnRight, "right");
-  }
-
-  function bindHoldButton(btn, keyName) {
-    let activePointerId = null;
-
-    const activate = (e) => {
-      e.preventDefault();
-      activePointerId = e.pointerId;
-      sfx.init();
-      padState[keyName] = true;
-      if (keyName === "left") input.lastHoriz = -1;
-      if (keyName === "right") input.lastHoriz = 1;
-      refreshCombinedInput();
-    };
-    const deactivate = (e) => {
-      if (activePointerId === null || e.pointerId !== activePointerId) return;
-      e.preventDefault();
-      activePointerId = null;
-      padState[keyName] = false;
-      refreshCombinedInput();
-    };
-
-    btn.addEventListener("pointerdown", activate);
-    btn.addEventListener("pointerup", deactivate);
-    btn.addEventListener("pointercancel", deactivate);
-    btn.addEventListener("pointerleave", deactivate);
-  }
-
-  bindHoldButton(btnCrouch, "crouch");
-
-  btnJump.addEventListener("pointerdown", (e) => {
-    e.preventDefault();
-    sfx.init();
-    btnJump.classList.add("pressed");
-    if (state === "playing") {
-      input.jumpPressed = true;
-    }
-  });
-  ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => {
-    btnJump.addEventListener(ev, () => btnJump.classList.remove("pressed"));
-  });
-
-  // スタート・即リトライ（clickの指離し待ちを無くし、押した瞬間のpointerdownで即開始！）
-  function bindInstantStart(btn) {
-    btn.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      startGame();
-    });
-    btn.addEventListener("click", (e) => {
-      e.preventDefault();
-      startGame();
-    });
-  }
-  bindInstantStart(btnStart);
-  bindInstantStart(btnRetry);
-
-  btnMute.addEventListener("click", () => {
-    const muted = sfx.toggleMute();
-    btnMute.textContent = muted ? "🔇" : "🔊";
-    btnMute.blur();
-  });
-
-  btnShare.addEventListener("click", () => {
-    const title = btnShare.dataset.title || "クリーニング屋の常連";
-    const sc = Number(btnShare.dataset.score || 0).toLocaleString();
-    const tm = btnShare.dataset.time || "0.0";
-    const fee = Number(btnShare.dataset.cleaning || 0).toLocaleString();
-    const cause = fatalStain ? fatalStain.spec.name : "謎の汁";
-
-    const lines = [
-      `【悲報】おろしたての白T、${tm}秒で「${cause}」により死亡👕💥`,
-      `🏆 スコア：${sc}点`,
-      `🦵 股下スルー：${crotchGrazeCount}回 / 🙇 ヒヤリ：${headGrazeCount}回`,
-      `🎖 称号：『${title}』`,
-      `💸 推定しみ抜き代：¥${fee}`,
-      `#おろしたての白Tシャツ死守ゲーム #白T死守`,
-    ];
-
-    const shareUrl =
-      window.location.protocol.startsWith("http") ? window.location.href : "";
-    let tweetUrl =
-      "https://twitter.com/intent/tweet?text=" + encodeURIComponent(lines.join("\n"));
-    if (shareUrl) {
-      tweetUrl += "&url=" + encodeURIComponent(shareUrl);
-    }
-    window.open(tweetUrl, "_blank", "noopener,noreferrer");
-  });
-
-  // ------------------------------------------------------------
-  // ゲームループ起動
-  // ------------------------------------------------------------
-  function loop(now) {
-    const dt = (now - lastTimestamp) / 1000;
-    lastTimestamp = now;
-
-    update(dt);
-    render();
     requestAnimationFrame(loop);
-  }
-
-  requestAnimationFrame(loop);
-})();
+  }) ();
