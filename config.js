@@ -12,8 +12,8 @@ window.GAME_CONFIG = {
 
   // プレイヤーの物理＆当たり判定パラメータ
   PLAYER: {
-    MOVE_SPEED: 390,          // 左右移動速度 (px/sec)
-    DRAG_SENSITIVITY: 1.15,   // スマホ画面ドラッグ移動時の感度倍率
+    MOVE_SPEED: 390,          // 左右移動速度 (px/sec) ※ボタン・ドラッグ共通
+    DRAG_SENSITIVITY: 1.0,    // スマホ画面ドラッグ時の指移動距離に対する目標移動倍率（最高速度はMOVE_SPEEDに制限）
     JUMP_VELOCITY: -555,      // 開脚ジャンプ初速 (px/sec) ※頂点まで約78px上昇
     GRAVITY: 1900,            // 重力加速度 (px/sec^2)
     FAST_FALL_MULTIPLIER: 1.75,// 空中で「↓」を押した時の急降下倍率

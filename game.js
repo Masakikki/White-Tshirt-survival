@@ -59,7 +59,7 @@
   const dragState = {
     pointerId: null,
     lastClientX: 0,
-    pendingDx: 0,
+    targetX: null,
   };
 
   function refreshCombinedInput() {
@@ -86,7 +86,7 @@
     padState.right = false;
     padState.crouch = false;
     dragState.pointerId = null;
-    dragState.pendingDx = 0;
+    dragState.targetX = null;
     input.jumpPressed = false;
     input.lastHoriz = 0;
     refreshCombinedInput();
@@ -305,7 +305,7 @@
     player.walkCycle = 0;
 
     dragState.pointerId = null;
-    dragState.pendingDx = 0;
+    dragState.targetX = null;
     syncControlButtons();
 
     updateHUD();
@@ -912,25 +912,34 @@
       moveDir = 1;
     }
 
-    // しゃがみ中は移動速度を少し抑える
+    // しゃがみ中は移動速度を少し抑える（ボタン移動・ドラッグ移動ともに同じ最高速度）
     const crouchSpeedFactor = !player.isJumping && input.crouch ? 0.62 : 1.0;
-    const buttonDx = moveDir * P.MOVE_SPEED * crouchSpeedFactor * dt;
+    const maxSpeed = P.MOVE_SPEED * crouchSpeedFactor;
+    const maxStep = maxSpeed * dt;
 
-    // スマホ画面ドラッグによる直接スライド移動量を加算
-    const crouchDragFactor = !player.isJumping && input.crouch ? 0.78 : 1.0;
-    const dragDx = dragState.pendingDx * crouchDragFactor;
-    dragState.pendingDx = 0;
+    let desiredDx = 0;
+    if (moveDir !== 0) {
+      desiredDx = moveDir * maxStep;
+      // キー/ボタン入力中はドラッグ目標位置も現在地に追従させる
+      if (dragState.pointerId !== null) {
+        dragState.targetX = player.x + desiredDx;
+      }
+    } else if (dragState.pointerId !== null && dragState.targetX !== null) {
+      const diff = dragState.targetX - player.x;
+      if (Math.abs(diff) > 0.5) {
+        desiredDx = Math.max(-maxStep, Math.min(maxStep, diff));
+      }
+    }
 
-    const totalDx = buttonDx + dragDx;
     const prevX = player.x;
-    player.x = Math.max(46, Math.min(CFG.STAGE.WIDTH - 46, player.x + totalDx));
+    player.x = Math.max(46, Math.min(CFG.STAGE.WIDTH - 46, player.x + desiredDx));
     const actualDx = player.x - prevX;
 
-    // 速度・向き・歩行アニメーション更新
-    player.vx = dt > 0 ? Math.max(-650, Math.min(650, actualDx / dt)) : 0;
-    if (Math.abs(actualDx) > 0.15) {
+    // 速度・向き・歩行アニメーション更新（ボタン移動と完全に同じ速度・歩調）
+    player.vx = dt > 0 ? actualDx / dt : 0;
+    if (Math.abs(actualDx) > 0.05 && maxStep > 0) {
       player.facing = actualDx > 0 ? 1 : -1;
-      player.walkCycle += Math.min(dt * 18, Math.abs(actualDx) * 0.048);
+      player.walkCycle += dt * 14 * Math.min(1, Math.abs(actualDx) / maxStep);
     } else if (moveDir !== 0) {
       player.facing = moveDir;
     }
@@ -1993,7 +2002,7 @@
         e.preventDefault();
         dragState.pointerId = e.pointerId;
         dragState.lastClientX = e.clientX;
-        dragState.pendingDx = 0;
+        dragState.targetX = player.x;
         if (typeof canvas.setPointerCapture === "function") {
           try {
             canvas.setPointerCapture(e.pointerId);
@@ -2010,14 +2019,24 @@
       const dxClient = e.clientX - dragState.lastClientX;
       dragState.lastClientX = e.clientX;
 
-      const sensitivity = CFG.PLAYER.DRAG_SENSITIVITY || 1.15;
-      dragState.pendingDx += dxClient * getCanvasStageScaleX() * sensitivity;
+      const sensitivity = CFG.PLAYER.DRAG_SENSITIVITY || 1.0;
+      const dxStage = dxClient * getCanvasStageScaleX() * sensitivity;
+      if (Math.abs(dxStage) < 0.01) return;
+
+      const curTarget = dragState.targetX ?? player.x;
+      // 進行方向と逆向きに指を切り返した瞬間は、溜まっていた目標距離をリセットして即座に反転させる
+      if ((dxStage > 0.5 && curTarget < player.x) || (dxStage < -0.5 && curTarget > player.x)) {
+        dragState.targetX = player.x + dxStage;
+      } else {
+        dragState.targetX = curTarget + dxStage;
+      }
+      dragState.targetX = Math.max(46, Math.min(CFG.STAGE.WIDTH - 46, dragState.targetX));
     });
 
     function endCanvasDrag(e) {
       if (dragState.pointerId === null || e.pointerId !== dragState.pointerId) return;
       dragState.pointerId = null;
-      dragState.pendingDx = 0;
+      dragState.targetX = null;
       syncControlButtons();
     }
 
