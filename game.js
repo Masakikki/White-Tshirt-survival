@@ -1851,16 +1851,16 @@
     if (code === "ArrowRight" || code === "KeyD" || key === "d" || key === "arrowright" || key === "し") {
       return "right";
     }
-      // しゃがみ: Sキー / ↓キー / 隠し操作としてControlキー
+      // しゃがみ: Xキー / ↓キー / 隠し操作としてControlキー
       if (
         code === "ArrowDown" ||
-        code === "KeyS" ||
+        code === "KeyX" ||
         code === "ControlLeft" ||
         code === "ControlRight" ||
-        key === "s" ||
+        key === "x" ||
         key === "arrowdown" ||
         key === "control" ||
-        key === "と"
+        key === "さ"
       ) {
         return "crouch";
       }
