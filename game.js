@@ -2292,7 +2292,7 @@
 
   prepareShortShareUrl();
 
-  btnShare.addEventListener("click", () => {
+  btnShare.addEventListener("click", async () => {
     const title = btnShare.dataset.title || "クリーニング屋の常連";
     const sc = Number(btnShare.dataset.score || 0).toLocaleString();
     const tm = btnShare.dataset.time || "0.0";
@@ -2308,12 +2308,32 @@
       `#おろしたての白Tシャツ死守ゲーム #白T死守`,
     ];
 
-    let tweetUrl =
-      "https://twitter.com/intent/tweet?text=" + encodeURIComponent(lines.join("\n"));
-    if (resolvedShareUrl) {
-      tweetUrl += "&url=" + encodeURIComponent(resolvedShareUrl);
+    const baseText = lines.join("\n");
+    const shareText = resolvedShareUrl ? `${baseText}\n${resolvedShareUrl}` : baseText;
+
+    const openTweetIntent = () => {
+      let tweetUrl =
+        "https://twitter.com/intent/tweet?text=" + encodeURIComponent(baseText);
+      if (resolvedShareUrl) {
+        tweetUrl += "&url=" + encodeURIComponent(resolvedShareUrl);
+      }
+      window.open(tweetUrl, "_blank", "noopener,noreferrer");
+    };
+
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try {
+        await navigator.share({ text: shareText });
+        return;
+      } catch (err) {
+        if (err && err.name === "AbortError") {
+          return;
+        }
+        openTweetIntent();
+        return;
+      }
     }
-    window.open(tweetUrl, "_blank", "noopener,noreferrer");
+
+    openTweetIntent();
   });
 
   // ------------------------------------------------------------
